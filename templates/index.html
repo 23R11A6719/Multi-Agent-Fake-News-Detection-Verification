@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Agent Fake News Detection and Verification System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="page-wrapper">
+    <header class="hero-header">
+      <div class="system-pill">Neural NLP &amp; Fact-Verification System</div>
+      <h1>Multi-Agent Fake News Detection and Verification System</h1>
+      <p class="subtitle">
+        Multi-Agent Verification Engine combining claim extraction, stylometric risk scoring,
+        real-time web evidence retrieval, and cross-agent adjudication.
+      </p>
+    </header>
+
+    <main class="main-container">
+      <section class="card input-card">
+        <div class="tab-bar" role="tablist" aria-label="Verification Input Modes">
+          <button
+            type="button"
+            class="tab-btn {% if active_tab != 'image' %}active{% endif %}"
+            data-tab="text"
+            role="tab"
+            aria-selected="{{ 'true' if active_tab != 'image' else 'false' }}"
+          >
+            Text News Detection &amp; Verification
+          </button>
+          <button
+            type="button"
+            class="tab-btn {% if active_tab == 'image' %}active{% endif %}"
+            data-tab="image"
+            role="tab"
+            aria-selected="{{ 'true' if active_tab == 'image' else 'false' }}"
+          >
+            Image News Detection &amp; Verification
+          </button>
+        </div>
+
+        <div id="tab-text" class="tab-panel {% if active_tab != 'image' %}active{% endif %}">
+          <form action="{{ url_for('predict') }}" method="POST" class="verify-form" data-verify-form>
+            <input type="hidden" name="mode" value="text">
+            <label for="news-textarea" class="field-label">
+              Paste a news headline, social media claim, paragraph, or full article:
+            </label>
+            <textarea
+              id="news-textarea"
+              name="message"
+              rows="7"
+              required
+              placeholder="Example: Central bank announces new interest rate decision following quarterly inflation report..."
+            >{{ submitted_text }}</textarea>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Analyze &amp; Verify Text</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="tab-image" class="tab-panel {% if active_tab == 'image' %}active{% endif %}">
+          <form
+            action="{{ url_for('predict') }}"
+            method="POST"
+            enctype="multipart/form-data"
+            class="verify-form"
+            data-verify-form
+          >
+            <input type="hidden" name="mode" value="image">
+            <label for="news-image-input" class="field-label">
+              Upload a news screenshot, social media forward, or newspaper clipping:
+            </label>
+            <div class="upload-dropzone" id="upload-dropzone">
+              <input
+                type="file"
+                id="news-image-input"
+                name="news_image"
+                accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"
+                required
+              >
+              <div class="upload-prompt">
+                <strong>Choose an image file</strong> or drag and drop it here
+                <span>Supports PNG, JPG, JPEG, WEBP, GIF, BMP (up to 10 MB)</span>
+              </div>
+            </div>
+
+            <div class="image-preview-box {% if not image_preview_uri %}hidden{% endif %}" id="image-preview-box">
+              <div class="preview-header">Uploaded Image Preview</div>
+              <img
+                id="image-preview-el"
+                src="{{ image_preview_uri or '' }}"
+                alt="Uploaded news content preview"
+              >
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Extract &amp; Verify Image</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="loading-banner" class="loading-banner hidden" aria-live="polite">
+          <span class="spinner"></span>
+          <div>
+            <strong>Running 4-Agent Verification Pipeline...</strong>
+            <p>Extracting claims, scoring linguistic patterns, querying live web sources, and adjudicating verdict.</p>
+          </div>
+        </div>
+      </section>
+
+      {% if result %}
+        {% if result.error_message %}
+        <div class="alert-banner">
+          <strong>Verification Notice:</strong> {{ result.error_message }}
+        </div>
+        {% endif %}
+
+        <!-- Section 1: Final Verdict Banner -->
+        <section class="card verdict-section {{ result.badge_class }}">
+          <div class="section-tag">Section 1 &bull; Final Verdict Banner</div>
+          <div class="verdict-top-row">
+            <div class="verdict-badge-wrap">
+              <span class="verdict-badge {{ result.badge_class }}">{{ result.verdict }}</span>
+              <span class="risk-pill">Detection Risk Score: {{ result.detection_risk_score }}%</span>
+            </div>
+            <div class="confidence-box">
+              <div class="confidence-label">Dynamic Confidence</div>
+              <div class="confidence-value">{{ result.confidence }}%</div>
+              <div class="confidence-track">
+                <div class="confidence-fill {{ result.badge_class }}" style="width: {{ result.confidence }}%;"></div>
+              </div>
+            </div>
+          </div>
+          <div class="verdict-explanation">
+            <h3>Verification Reasoning</h3>
+            <p>{{ result.explanation }}</p>
+          </div>
+        </section>
+
+        <!-- Section 2: Step-by-Step Agent Workflow Trace -->
+        {% if result.agent_trace %}
+        <section class="card trace-section">
+          <div class="section-tag">Section 2 &bull; Step-by-Step Agent Workflow Trace</div>
+          <h2 class="section-title">4-Agent Verification Pipeline Breakdown</h2>
+          <div class="agent-grid">
+            {% for step in result.agent_trace %}
+            <article class="agent-card">
+              <div class="agent-card-header">
+                <span class="agent-step-badge">Agent {{ step.agent_number }}</span>
+                <span class="agent-status">{{ step.status }}</span>
+              </div>
+              <h3>{{ step.agent_name }}</h3>
+              <p class="agent-role">{{ step.role }}</p>
+              <p class="agent-summary">{{ step.summary }}</p>
+              <dl class="agent-details">
+                {% for key, val in step.details.items() %}
+                <div class="detail-row">
+                  <dt>{{ key }}</dt>
+                  <dd>
+                    {% if val is iterable and val is not string %}
+                      <ul class="detail-list">
+                        {% for item in val %}
+                        <li>{{ item }}</li>
+                        {% endfor %}
+                      </ul>
+                    {% else %}
+                      {{ val }}
+                    {% endif %}
+                  </dd>
+                </div>
+                {% endfor %}
+              </dl>
+            </article>
+            {% endfor %}
+          </div>
+        </section>
+        {% endif %}
+
+        <!-- Section 3: Verified Web Sources -->
+        <section class="card sources-section">
+          <div class="section-tag">Section 3 &bull; Verified Web Sources</div>
+          <h2 class="section-title">Live Web Evidence &amp; Reference Articles</h2>
+          {% if result.verified_sources %}
+          <div class="sources-list">
+            {% for source in result.verified_sources %}
+            <div class="source-item">
+              <div class="source-meta">
+                <span class="source-domain">{{ source.domain }}</span>
+                {% if source.credible %}
+                <span class="source-tag credible">Established Outlet</span>
+                {% endif %}
+                <span class="source-score">Relevance: {{ (source.score * 100) | round(1) }}%</span>
+              </div>
+              <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer" class="source-title">
+                {{ source.title }}
+              </a>
+              {% if source.snippet %}
+              <p class="source-snippet">{{ source.snippet }}</p>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <p class="empty-sources">
+            No live web reference articles were retrieved for this submission.
+          </p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+
+    <footer class="page-footer">
+      Multi-Agent Fake News Detection and Verification System &bull; Academic Verification Architecture
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabButtons.forEach((b) => {
+            const active = b.getAttribute('data-tab') === target;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          tabPanels.forEach((panel) => {
+            panel.classList.toggle('active', panel.id === 'tab-' + target);
+          });
+        });
+      });
+
+      const imageInput = document.getElementById('news-image-input');
+      const previewBox = document.getElementById('image-preview-box');
+      const previewEl = document.getElementById('image-preview-el');
+
+      if (imageInput && previewBox && previewEl) {
+        imageInput.addEventListener('change', (event) => {
+          const file = event.target.files && event.target.files[0];
+          if (!file) {
+            previewBox.classList.add('hidden');
+            previewEl.src = '';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            previewEl.src = e.target.result;
+            previewBox.classList.remove('hidden');
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const forms = document.querySelectorAll('[data-verify-form]');
+      const loadingBanner = document.getElementById('loading-banner');
+      forms.forEach((form) => {
+        form.addEventListener('submit', () => {
+          if (loadingBanner) {
+            loadingBanner.classList.remove('hidden');
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

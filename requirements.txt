@@ -1,0 +1,9 @@
+flask
+langgraph
+langchain-google-genai
+tavily-python
+pillow
+python-dotenv
+scikit-learn
+pandas
+numpy
